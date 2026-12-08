@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Online Racing Legends — 2 Player</title>
+<style>
+  :root{--glass:rgba(8,16,27,.78);--line:rgba(255,255,255,.16);--cyan:#48d9ff;--orange:#ff9b45}
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111923;color:#fff;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif}
+  #game{position:fixed;inset:0} canvas{display:block}
+  .panel{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(12px);border-radius:15px;box-shadow:0 12px 35px #0005}
+  #brand{position:fixed;top:16px;left:16px;padding:12px 16px;pointer-events:none}
+  #brand b{font-size:15px;letter-spacing:2px} #brand small{display:block;color:#b9c8d8;font-size:10px;letter-spacing:1.5px;margin-top:3px}
+  #hud{position:fixed;top:16px;right:16px;padding:12px 16px;min-width:154px;text-align:right;pointer-events:none}
+  #speed{font-size:34px;font-weight:800;line-height:1} #speed small{font-size:11px;color:#b9c8d8;font-weight:600}
+  #gear{font-size:11px;color:var(--cyan);letter-spacing:2px;margin-top:5px}
+  #status{position:fixed;left:16px;bottom:16px;padding:10px 13px;font-size:12px;color:#d6e4f2;max-width:min(390px,calc(100vw - 32px))}
+  #status strong{color:var(--cyan)}
+  #lobby{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(120deg,rgba(5,12,22,.75),rgba(5,12,22,.45));padding:18px}
+  #lobby.hidden{display:none}
+  .card{width:min(480px,100%);padding:25px}
+  .eyebrow{font-size:10px;letter-spacing:3px;color:var(--cyan);font-weight:800}
+  h1{font-size:clamp(27px,6vw,42px);line-height:1.02;margin:8px 0 8px}
+  .sub{color:#bac9d8;font-size:13px;line-height:1.5;margin:0 0 20px}
+  label{display:block;font-size:11px;color:#c7d4e1;margin:13px 0 6px}
+  input{width:100%;border:1px solid var(--line);background:#0c1725;color:#fff;border-radius:9px;padding:12px;font-size:14px;outline:none}
+  input:focus{border-color:var(--cyan)}
+  button{border:0;border-radius:9px;padding:12px 14px;font-weight:800;cursor:pointer;background:linear-gradient(100deg,#27c9f3,#278cff);color:#04111d}
+  button.secondary{background:#25374b;color:#eaf5ff;border:1px solid var(--line)}
+  button:disabled{opacity:.5;cursor:wait}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}
+  .roomrow{display:flex;gap:8px}.roomrow input{flex:1;min-width:0}
+  #message{font-size:12px;color:#ffcc8a;min-height:18px;margin-top:12px}
+  #roominfo{font-size:12px;color:#b9c8d8;margin-top:10px;line-height:1.5}
+  #help{position:fixed;right:16px;bottom:16px;padding:10px 13px;font-size:11px;color:#dce8f4;line-height:1.65}
+  #help b{color:#fff}
+  #racebanner{position:fixed;top:100px;left:50%;transform:translateX(-50%);padding:9px 16px;font-size:12px;letter-spacing:1px;white-space:nowrap;pointer-events:none}
+  #toast{position:fixed;top:55%;left:50%;transform:translate(-50%,-50%);font-size:clamp(24px,6vw,54px);font-weight:900;text-shadow:0 4px 18px #000;pointer-events:none}
+  /* Touch controls: shown on phones/tablets; keyboard remains available on PC. */
+  #touchControls{display:none;position:fixed;inset:auto 0 max(14px,env(safe-area-inset-bottom)) 0;padding:0 16px;justify-content:space-between;align-items:end;pointer-events:none;z-index:5;touch-action:none;user-select:none;-webkit-user-select:none}
+  .touchcluster{display:flex;gap:10px;align-items:end;pointer-events:auto}
+  .touchbtn{width:clamp(58px,17vw,78px);height:clamp(58px,17vw,78px);border:1px solid #ffffff55;border-radius:18px;background:#071522bb;color:#fff;font-size:24px;font-weight:900;box-shadow:0 5px 18px #0007;backdrop-filter:blur(8px);touch-action:none; -webkit-tap-highlight-color:transparent}
+  .touchbtn.active,.touchbtn:active{background:#168fc9dd;transform:scale(.96);border-color:#7be4ff}
+  .touchbtn.pedal{height:clamp(68px,20vw,90px);font-size:15px;letter-spacing:.5px}
+  .touchbtn.go{background:#087f75dd}.touchbtn.brake{background:#a83b36dd}
+  #touchHint{display:none;position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:10px;color:#fff;background:#07152299;padding:6px 9px;border-radius:8px;pointer-events:none;white-space:nowrap}
+  @media(max-width:800px),(pointer:coarse){
+    #touchControls{display:flex}#touchHint{display:block}#help{display:none}
+    #brand{top:max(8px,env(safe-area-inset-top));left:8px;padding:8px 10px}#brand b{font-size:11px;letter-spacing:1px}#brand small{font-size:8px}
+    #hud{top:max(8px,env(safe-area-inset-top));right:8px;min-width:112px;padding:8px 10px}#speed{font-size:25px}#gear{font-size:9px}
+    #status{left:8px;bottom:calc(100px + env(safe-area-inset-bottom));font-size:10px;max-width:52vw;padding:7px 9px}
+    #racebanner{top:76px;font-size:9px;max-width:90vw;overflow:hidden;text-overflow:ellipsis}
+    .card{padding:19px;max-height:calc(100dvh - 24px);overflow-y:auto}
+    #lobby{padding:12px}
+  }
+  @media(max-height:520px) and (orientation:landscape){.touchbtn{width:56px;height:56px}.touchbtn.pedal{height:62px}#touchHint{bottom:74px}#status{bottom:74px}.card{padding:12px}h1{font-size:26px;margin:4px 0}.sub{margin-bottom:8px}}
+  body{overscroll-behavior:none;touch-action:pan-x pan-y}
+  #game,canvas{touch-action:none}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="brand" class="panel"><b>ONLINE RACING LEGENDS</b><small>REAL-TIME 3D • TWO PLAYER</small></div>
+<div id="hud" class="panel"><div><span id="speed">000</span> <small>KM/H</small></div><div id="gear">GEAR 1 · READY</div></div>
+<div id="racebanner" class="panel">FREE DRIVE · WAITING FOR CHALLENGER</div>
+<div id="status" class="panel">Controls: <strong>WASD</strong> / arrows · <strong>SPACE</strong> brake · <strong>R</strong> reset</div>
+<div id="help" class="panel"><b>DRIVE</b><br>W / ↑ Accelerate<br>S / ↓ Reverse<br>A / ← Turn left<br>D / → Turn right<br>SPACE Brake · R Reset</div>
+<div id="toast"></div>
+<div id="touchHint">Touch controls · Hold buttons to drive</div>
+<div id="touchControls" aria-label="Touch driving controls">
+  <div class="touchcluster">
+    <button class="touchbtn" data-key="KeyA" aria-label="Steer left">◀</button>
+    <button class="touchbtn" data-key="KeyD" aria-label="Steer right">▶</button>
+  </div>
+  <div class="touchcluster">
+    <button class="touchbtn pedal brake" data-key="Space" aria-label="Brake">BRAKE</button>
+    <button class="touchbtn pedal" data-key="KeyS" aria-label="Reverse">REV</button>
+    <button class="touchbtn pedal go" data-key="KeyW" aria-label="Accelerate">GO ▲</button>
+  </div>
+</div>
+<div id="lobby">
+  <div class="card panel">
+    <div class="eyebrow">BROWSER MULTIPLAYER</div>
+    <h1>Start your<br>engines.</h1>
+    <p class="sub">Create a private room and share its code with your friend, or join a room they created. Both players need this page open.</p>
+    <label for="nickname">YOUR DRIVER NAME</label>
+    <input id="nickname" maxlength="16" placeholder="Driver" value="Player 1">
+    <button id="create" style="width:100%;margin-top:12px">CREATE PRIVATE ROOM</button>
+    <label for="roomcode">FRIEND'S ROOM CODE</label>
+    <div class="roomrow"><input id="roomcode" placeholder="Paste room code"><button id="join">JOIN ROOM</button></div>
+    <div id="message">Connecting to the multiplayer service when you create or join a room.</div>
+    <div id="roominfo"></div>
+    <div class="actions"><button id="copy" class="secondary" disabled>COPY ROOM CODE</button><button id="solo" class="secondary">PRACTICE SOLO</button></div>
+  </div>
+</div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"}}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9bc9e8);
+scene.fog = new THREE.Fog(0x9bc9e8, 85, 260);
+const camera = new THREE.PerspectiveCamera(65, innerWidth/innerHeight, .1, 500);
+const isMobile = matchMedia('(max-width: 800px), (pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({antialias:!isMobile, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,isMobile?1.15:1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled = !isMobile;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('game').appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xe5f5ff,0x536342,2.0));
+const sun = new THREE.DirectionalLight(0xfff1d6,2.3);
+sun.position.set(-35,65,30); sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024); sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;
+scene.add(sun);
+
+const mat=(color,roughness=.8,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const grass=mat(0x4b8745), asphalt=mat(0x303840), lineMat=mat(0xf2f0df), curbRed=mat(0xd94b3d), curbWhite=mat(0xf4f1e8);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),grass);ground.rotation.x=-Math.PI/2;ground.position.y=-.16;ground.receiveShadow=true;scene.add(ground);
+
+// Long closed-loop circuit: two straights joined by broad semicircular ends.
+const trackPoints=[
+ new THREE.Vector3(-29,0,-29),new THREE.Vector3(0,0,-29),new THREE.Vector3(29,0,-29),
+ new THREE.Vector3(49,0,-25),new THREE.Vector3(58,0,-12),new THREE.Vector3(58,0,0),
+ new THREE.Vector3(58,0,12),new THREE.Vector3(49,0,25),new THREE.Vector3(29,0,29),
+ new THREE.Vector3(0,0,29),new THREE.Vector3(-29,0,29),new THREE.Vector3(-49,0,25),
+ new THREE.Vector3(-58,0,12),new THREE.Vector3(-58,0,0),new THREE.Vector3(-58,0,-12),
+ new THREE.Vector3(-49,0,-25)
+];
+const curve=new THREE.CatmullRomCurve3(trackPoints,true,'catmullrom',.12);
+// Flat ribbon road (not a tube), 26 metres wide.
+const roadVertices=[],roadIndices=[],roadUvs=[];
+for(let i=0;i<=320;i++){
+ const t=i/320,p=curve.getPointAt(t),tan=curve.getTangentAt(t);
+ const side=new THREE.Vector3(-tan.z,0,tan.x).normalize();
+ for(const sign of [-1,1]){
+  const v=p.clone().addScaledVector(side,sign*13);v.y=-.08;
+  roadVertices.push(v.x,v.y,v.z);roadUvs.push(i/320,sign===-1?0:1);
+ }
+ if(i<320){const a=i*2;roadIndices.push(a,a+1,a+2,a+1,a+3,a+2);}
+}
+const roadGeo=new THREE.BufferGeometry();
+roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(roadVertices,3));
+roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(roadUvs,2));
+roadGeo.setIndex(roadIndices);roadGeo.computeVertexNormals();
+const road=new THREE.Mesh(roadGeo,asphalt);road.receiveShadow=true;scene.add(road);
+// Road edge stripes and dashed centerline, positioned along the loop.
+for(let i=0;i<320;i++){
+  const t=i/320, p=curve.getPointAt(t), tangent=curve.getTangentAt(t);
+  const side=new THREE.Vector3(-tangent.z,0,tangent.x);
+  for(const s of [-1,1]){
+    const edge=new THREE.Mesh(new THREE.BoxGeometry(.38,.09,.9),i%2?curbRed:curbWhite);
+    edge.position.copy(p).addScaledVector(side,s*12.7);edge.position.y=.18;edge.rotation.y=Math.atan2(tangent.x,tangent.z);scene.add(edge);
+  }
+  if(i%8===0){
+    const dash=new THREE.Mesh(new THREE.BoxGeometry(.22,.04,3.2),lineMat);
+    dash.position.copy(p);dash.position.y=.12;dash.rotation.y=Math.atan2(tangent.x,tangent.z);scene.add(dash);
+  }
+}
+// start/finish checker stripe across the road
+for(let i=0;i<16;i++){
+  const tile=new THREE.Mesh(new THREE.BoxGeometry(1.62,.045,1.0),i%2?mat(0x111820):mat(0xffffff));
+  tile.position.set(-12.15+i*1.62,.02,-29);scene.add(tile);
+}
+// Scenic trees and low-poly hills around track
+function tree(x,z,s=1){
+ const g=new THREE.Group();
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35*s,.5*s,2.6*s,7),mat(0x765039));trunk.position.y=1.3*s;trunk.castShadow=true;g.add(trunk);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(2.2*s,5*s,7),mat(0x27663d));crown.position.y=4*s;crown.castShadow=true;g.add(crown);
+ const crown2=new THREE.Mesh(new THREE.ConeGeometry(1.6*s,3.8*s,7),mat(0x39834a));crown2.position.y=5.7*s;g.add(crown2);
+ g.position.set(x,0,z);scene.add(g);
+}
+for(let z=-45;z<=45;z+=13){for(const x of [-76,76])tree(x+(Math.sin(z)*5),z,.8+(Math.abs(Math.sin(z*.2))*.45));}
+for(let x=-65;x<=65;x+=14){tree(x,-48,.8);tree(x,48,.9);}
+for(let i=0;i<14;i++){const hill=new THREE.Mesh(new THREE.ConeGeometry(13+i%4*3,20+i%5*3,7),mat(i%2?0x739b68:0x8aaa77));hill.position.set((i-7)*32,-2,-170-(i%3)*25);scene.add(hill);}
+
+// Car assembled from simple meshes; local forward is -Z.
+function makeCar(color){
+ const root=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.72,4.2),mat(color,.34,.35));body.position.y=.78;body.castShadow=true;root.add(body);
+ const hood=new THREE.Mesh(new THREE.BoxGeometry(2.05,.22,1.25),mat(color,.32,.25));hood.position.set(0,1.16,-1.35);root.add(hood);
+ const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.62,.78,1.85),mat(0x172a3a,.2,.25));cabin.position.set(0,1.42,.25);cabin.castShadow=true;root.add(cabin);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(1.48,.12,1.35),mat(color,.3,.2));roof.position.set(0,1.84,.28);root.add(roof);
+ const wheelMat=mat(0x111318,.85), hub=mat(0xaeb9c3,.3,.7);
+ for(const x of [-1.12,1.12])for(const z of [-1.35,1.35]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,16),wheelMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.48,z);wheel.castShadow=true;root.add(wheel);
+  const h=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.3,12),hub);h.rotation.z=Math.PI/2;h.position.copy(wheel.position);root.add(h);
+ }
+ const lightMat=new THREE.MeshBasicMaterial({color:0xfff0c2});
+ for(const x of [-.72,.72]){const l=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),lightMat);l.position.set(x,.88,-2.12);root.add(l);}
+ const tailMat=new THREE.MeshBasicMaterial({color:0xff2424});
+ for(const x of [-.72,.72]){const l=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),tailMat);l.position.set(x,.88,2.12);root.add(l);}
+ root.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+ scene.add(root);return root;
+}
+const me=makeCar(0x12aee8), rival=makeCar(0xf07827);rival.visible=false;
+let pos=new THREE.Vector3(-15,0,-29), heading=-Math.PI/2, speed=0, remoteState=null, conn=null, peer=null, isHost=false, roomId='', myName='Player 1', otherName='Rival';
+const maxSpeed=43, accel=23, brake=48, drag=8, turn=1.75;
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.code==='KeyR')resetCar();});
+addEventListener('keyup',e=>keys[e.code]=false);
+// Hold-to-drive touch buttons. Pointer events support Android Chrome and tablets.
+document.querySelectorAll('.touchbtn[data-key]').forEach(btn=>{
+ const key=btn.dataset.key;
+ const release=()=>{keys[key]=false;btn.classList.remove('active');};
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;btn.classList.add('active');try{btn.setPointerCapture(e.pointerId);}catch(_){};});
+ btn.addEventListener('pointerup',e=>{e.preventDefault();release();});
+ btn.addEventListener('pointercancel',release);
+ btn.addEventListener('lostpointercapture',release);
+ btn.addEventListener('contextmenu',e=>e.preventDefault());
+});
+addEventListener('blur',()=>{for(const k of Object.keys(keys))keys[k]=false;document.querySelectorAll('.touchbtn').forEach(b=>b.classList.remove('active'));});
+function resetCar(){pos.set(isHost?-15:15,0,-29);heading=-Math.PI/2;speed=0;}
+function updateCar(dt){
+ let throttle=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+ let steer=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
+ if(keys.Space){speed=THREE.MathUtils.damp(speed,0,4,dt);}
+ else if(throttle!==0){speed=THREE.MathUtils.clamp(speed+throttle*accel*dt,-13,maxSpeed);}
+ else speed=THREE.MathUtils.damp(speed,0,drag/Math.max(1,Math.abs(speed)/10),dt);
+ const steerFactor=Math.min(1,Math.abs(speed)/7);
+ heading+=steer*turn*steerFactor*dt*Math.sign(speed||1);
+ const forward=new THREE.Vector3(-Math.sin(heading),0,-Math.cos(heading));
+ pos.addScaledVector(forward,speed*dt);
+ // Soft boundary: keep car near the circuit centreline.
+ const nearest=curve.getPointAt(findNearestT(pos));
+ const dx=pos.x-nearest.x,dz=pos.z-nearest.z;
+ const dist=Math.hypot(dx,dz);
+ if(dist>10.5){speed*=.97;pos.x=THREE.MathUtils.lerp(pos.x,nearest.x+dx/dist*10.5,.12);pos.z=THREE.MathUtils.lerp(pos.z,nearest.z+dz/dist*10.5,.12);}
+ me.position.copy(pos);me.position.y=.05;me.rotation.y=heading;
+}
+function findNearestT(p){let best=0,bd=Infinity;for(let i=0;i<160;i++){const t=i/160,q=curve.getPointAt(t),d=(q.x-p.x)**2+(q.z-p.z)**2;if(d<bd){bd=d;best=t;}}return best;}
+function updateCamera(dt){
+ const forward=new THREE.Vector3(-Math.sin(heading),0,-Math.cos(heading));
+ const desired=pos.clone().addScaledVector(forward,-10).add(new THREE.Vector3(0,5.3,0));
+ camera.position.lerp(desired,1-Math.exp(-4*dt));
+ const look=pos.clone().addScaledVector(forward,4).add(new THREE.Vector3(0,1.1,0));
+ camera.lookAt(look);
+}
+function setMessage(t){$('message').textContent=t;}
+function updateHud(){
+ $('speed').textContent=String(Math.round(Math.abs(speed)*3.6)).padStart(3,'0');
+ $('gear').textContent='GEAR '+(speed>0?Math.min(6,Math.max(1,Math.ceil(speed/8))):'R')+' · '+(conn&&conn.open?'ONLINE':'SOLO');
+}
+function sendState(){
+ if(conn&&conn.open){conn.send({x:pos.x,z:pos.z,h:heading,s:speed,n:myName,t:Date.now()});}
+}
+function handleData(d){
+ if(!d||typeof d.x!=='number')return;
+ remoteState=d;rival.visible=true;otherName=d.n||'Rival';
+ $('racebanner').textContent='YOU vs '+otherName.toUpperCase()+' · LIVE CONNECTION';
+}
+function applyRemote(){
+ if(!remoteState)return;
+ rival.position.set(remoteState.x,.05,remoteState.z);
+ rival.rotation.y=remoteState.h||0;
+}
+function setupConnection(c){
+ conn=c;
+ c.on('open',()=>{$('lobby').classList.add('hidden');setMessage('Connected!');$('status').innerHTML=' <strong>ONLINE</strong> · You are connected to '+otherName+'. Race!';$('racebanner').textContent='ONLINE RACE · '+myName+' vs '+otherName; $('copy').disabled=false;});
+ c.on('data',handleData);
+ c.on('close',()=>{conn=null;rival.visible=false;$('racebanner').textContent='CONNECTION LOST · PRACTICE MODE';$('status').textContent='Your friend disconnected. You can keep driving solo.';});
+ c.on('error',e=>setMessage('Connection issue: '+e.type+'. Check the room code and try again.'));
+}
+function makePeer(id){
+ if(!window.Peer){setMessage('Multiplayer library did not load. Check your internet and refresh.');return;}
+ peer=new Peer(id||undefined,{debug:1});
+ peer.on('error',e=>{setMessage('Multiplayer error: '+e.type+'. Try another room code or refresh.');$('create').disabled=false;$('join').disabled=false;});
+ peer.on('open',id=>{
+   roomId=id;
+   if(isHost){$('roominfo').innerHTML='Your room code: <strong style="color:#fff;word-break:break-all">'+id+'</strong><br>Send this code to your friend. Keep this page open.';$('copy').disabled=false;setMessage('Room created. Waiting for your friend to join...');}
+   else {const c=peer.connect($('roomcode').value.trim(),{reliable:true});otherName='Host';setupConnection(c);}
+ });
+ peer.on('connection',c=>{if(isHost&&!conn){otherName='Challenger';setupConnection(c);}else c.close();});
+}
+$('create').onclick=()=>{
+ myName=$('nickname').value.trim()||'Player 1';isHost=true;$('create').disabled=true;$('join').disabled=true;setMessage('Creating your private room...');makePeer();
+};
+$('join').onclick=()=>{
+ myName=$('nickname').value.trim()||'Player 2';isHost=false;
+ const code=$('roomcode').value.trim();if(!code){setMessage('Enter your friend’s room code first.');return;}
+ $('create').disabled=true;$('join').disabled=true;setMessage('Joining room...');makePeer();
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(roomId);setMessage('Room code copied! Send it to your friend.');}catch(e){setMessage('Copy unavailable. Select and copy the room code shown above.');}};
+$('solo').onclick=()=>{$('lobby').classList.add('hidden');$('racebanner').textContent='SOLO PRACTICE · ONLINE ROOM AVAILABLE';$('status').textContent='Practice mode · Share a room code with your friend to race online.';};
+$('nickname').addEventListener('keydown',e=>{if(e.key==='Enter')$('create').click();});
+$('roomcode').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click();});
+let last=performance.now(),sendTimer=0;
+function animate(now){
+ requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.04);last=now;
+ updateCar(dt);updateCamera(dt);applyRemote();
+ sendTimer+=dt;if(sendTimer>.05){sendState();sendTimer=0;}
+ updateHud();renderer.render(scene,camera);
+}
+requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+// Keep the driving surface responsive when a phone rotates.
+addEventListener('orientationchange',()=>setTimeout(()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);},250));
+</script>
+</body>
+</html>
